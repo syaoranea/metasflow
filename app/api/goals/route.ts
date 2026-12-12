@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/firebaseAdmin'
+import { parseGoalYear, resolveGoalYear } from '@/lib/goal-year'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,29 +41,16 @@ export async function GET(request: Request) {
     const goals = []
     
     // Determinar o ano para filtro (padrão: ano atual)
-    const filterYear = year ? parseInt(year) : new Date().getFullYear()
-    const yearStart = new Date(filterYear, 0, 1) // 1 de janeiro do ano
-    const yearEnd = new Date(filterYear, 11, 31, 23, 59, 59, 999) // 31 de dezembro do ano
-    
+    const filterYear = parseGoalYear(year) ?? new Date().getFullYear()
+
     for (const doc of snapshot.docs) {
       const goalData = doc.data()
       const goal = { id: doc.id, ...goalData }
 
-      // Filtrar por ano baseado no deadline
-      if (goalData.deadline) {
-        const deadlineDate = new Date(goalData.deadline)
-        // Incluir apenas metas com deadline no ano especificado
-        if (deadlineDate < yearStart || deadlineDate > yearEnd) {
-          continue // Pular metas fora do ano filtrado
-        }
-      } else {
-        // Se não tem deadline, usar a data de criação para filtrar
-        if (goalData.createdAt) {
-          const createdDate = new Date(goalData.createdAt)
-          if (createdDate < yearStart || createdDate > yearEnd) {
-            continue // Pular metas criadas fora do ano filtrado
-          }
-        }
+      // Filtrar pelo ano da meta (campo `year`; metas antigas usam prazo/criação)
+      const goalYear = resolveGoalYear(goalData)
+      if (goalYear !== null && goalYear !== filterYear) {
+        continue
       }
 
       // Buscar tasks relacionadas
@@ -108,7 +96,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { title, description, category, deadline, priority } = body
+    const { title, description, category, deadline, priority, year } = body
 
     if (!title || !category || !priority) {
       return NextResponse.json(
@@ -117,12 +105,22 @@ export async function POST(request: Request) {
       )
     }
 
+    // Ano da meta: o informado; senão o do prazo; senão o ano atual
+    const goalYear =
+      parseGoalYear(year) ??
+      (deadline ? new Date(deadline).getFullYear() : new Date().getFullYear())
+
+    if (year !== undefined && year !== null && year !== '' && parseGoalYear(year) === null) {
+      return NextResponse.json({ error: 'Ano inválido' }, { status: 400 })
+    }
+
     const newGoal = {
       title,
       description: description || '',
       category,
       deadline: deadline ? new Date(deadline).toISOString() : null,
       priority,
+      year: goalYear,
       status: 'EM_ANDAMENTO',
       userId: session.user.id,
       createdAt: new Date().toISOString(),

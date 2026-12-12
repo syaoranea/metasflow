@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sparkles } from 'lucide-react'
+import { getCurrentYear, getDeadlineBounds, getGoalYearOptions, isDeadlineInYear } from '@/lib/goal-year'
 
 export default function NewGoalPage() {
   const router = useRouter()
@@ -20,9 +21,21 @@ export default function NewGoalPage() {
   const [category, setCategory] = useState('')
   const [priority, setPriority] = useState('')
   const [deadline, setDeadline] = useState('')
+  const [year, setYear] = useState(getCurrentYear().toString())
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isGeneratingTasks, setIsGeneratingTasks] = useState(false)
   const [generatedTasks, setGeneratedTasks] = useState<Array<{ title: string; estimatedDays: number }>>([])
+
+  const yearNumber = parseInt(year, 10)
+  const deadlineBounds = getDeadlineBounds(yearNumber, true)
+
+  const handleYearChange = (value: string) => {
+    setYear(value)
+    // Limpa o prazo se ele não pertencer ao novo ano
+    if (deadline && !isDeadlineInYear(deadline, parseInt(value, 10))) {
+      setDeadline('')
+    }
+  }
 
   if (status === 'unauthenticated') {
     router.replace('/login')
@@ -75,6 +88,7 @@ export default function NewGoalPage() {
           description,
           category,
           priority,
+          year: yearNumber,
           deadline: deadline || null,
         }),
       })
@@ -117,7 +131,7 @@ export default function NewGoalPage() {
           <CardHeader>
             <CardTitle className="text-2xl">Criar Nova Meta</CardTitle>
             <CardDescription>
-              Defina uma nova meta para 2025 e organize suas tarefas
+              Defina uma nova meta para {year} e organize suas tarefas
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -181,15 +195,34 @@ export default function NewGoalPage() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="deadline">Prazo</Label>
-                <Input
-                  id="deadline"
-                  type="date"
-                  value={deadline}
-                  onChange={(e) => setDeadline(e.target.value)}
-                  min={new Date().toISOString().split('T')[0]}
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="year">Ano *</Label>
+                  <Select value={year} onValueChange={handleYearChange} required>
+                    <SelectTrigger id="year">
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getGoalYearOptions().map((y) => (
+                        <SelectItem key={y} value={y.toString()}>
+                          {y}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="deadline">Prazo</Label>
+                  <Input
+                    id="deadline"
+                    type="date"
+                    value={deadline}
+                    onChange={(e) => setDeadline(e.target.value)}
+                    min={deadlineBounds.min}
+                    max={deadlineBounds.max}
+                  />
+                </div>
               </div>
 
               <div className="border-t pt-6 space-y-4">

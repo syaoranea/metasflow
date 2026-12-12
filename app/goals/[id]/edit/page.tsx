@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
+import { getDeadlineBounds, getGoalYearOptions, isDeadlineInYear, resolveGoalYear } from '@/lib/goal-year'
 import { Navbar } from '@/components/navbar'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -18,6 +19,7 @@ interface Goal {
   description?: string
   category: string
   deadline?: string
+  year?: number
   priority: string
   status: string
   userId: string
@@ -35,6 +37,7 @@ export default function EditGoalPage() {
   const [category, setCategory] = useState('')
   const [priority, setPriority] = useState('')
   const [deadline, setDeadline] = useState('')
+  const [year, setYear] = useState('')
   const [goalStatus, setGoalStatus] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -60,6 +63,7 @@ export default function EditGoalPage() {
         setPriority(data.priority)
         setGoalStatus(data.status)
         setDeadline(data.deadline ? new Date(data.deadline).toISOString().split('T')[0] : '')
+        setYear((resolveGoalYear(data) ?? new Date().getFullYear()).toString())
       } else {
         router.push('/dashboard')
       }
@@ -67,6 +71,13 @@ export default function EditGoalPage() {
       console.error('Erro ao buscar meta:', error)
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handleYearChange = (value: string) => {
+    setYear(value)
+    if (deadline && !isDeadlineInYear(deadline, parseInt(value, 10))) {
+      setDeadline('')
     }
   }
 
@@ -84,6 +95,7 @@ export default function EditGoalPage() {
           category,
           priority,
           deadline: deadline || null,
+          year: parseInt(year, 10),
           status: goalStatus,
         }),
       })
@@ -181,7 +193,23 @@ export default function EditGoalPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="year">Ano *</Label>
+                  <Select value={year} onValueChange={handleYearChange} required>
+                    <SelectTrigger id="year">
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getGoalYearOptions(year ? parseInt(year, 10) : null).map((y) => (
+                        <SelectItem key={y} value={y.toString()}>
+                          {y}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="deadline">Prazo</Label>
                   <Input
@@ -189,6 +217,7 @@ export default function EditGoalPage() {
                     type="date"
                     value={deadline}
                     onChange={(e) => setDeadline(e.target.value)}
+                    {...(year ? getDeadlineBounds(parseInt(year, 10)) : {})}
                   />
                 </div>
 

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { db } from '@/lib/firebaseAdmin'
+import { parseGoalYear } from '@/lib/goal-year'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,7 +67,7 @@ export async function PUT(
     }
 
     const body = await request.json()
-    const { title, description, category, deadline, priority, status } = body
+    const { title, description, category, deadline, priority, status, year } = body
 
     const goalRef = db.collection('goals').doc(params.id)
     const goalDoc = await goalRef.get()
@@ -93,6 +94,14 @@ export async function PUT(
       updatedData.deadline = new Date(deadline).toISOString()
     } else {
       updatedData.deadline = null
+    }
+
+    if (year !== undefined) {
+      const parsedYear = parseGoalYear(year)
+      if (parsedYear === null) {
+        return NextResponse.json({ error: 'Ano inválido' }, { status: 400 })
+      }
+      updatedData.year = parsedYear
     }
 
     await goalRef.update(updatedData)

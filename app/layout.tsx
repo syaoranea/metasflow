@@ -9,14 +9,14 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXTAUTH_URL ?? 'http://localhost:3000'),
-  title: 'MetasFlow - Gerencie suas metas de 2025',
+  title: 'MetasFlow - Gerencie suas metas',
   description: 'Sistema completo de gestão de metas com acompanhamento de progresso, tarefas e reflexões',
   icons: {
     icon: '/favicon.svg',
     shortcut: '/favicon.svg',
   },
   openGraph: {
-    title: 'MetasFlow - Gerencie suas metas de 2025',
+    title: 'MetasFlow - Gerencie suas metas',
     description: 'Sistema completo de gestão de metas com acompanhamento de progresso, tarefas e reflexões',
     images: ['/og-image.png'],
   },

@@ -16,10 +16,10 @@ export function YearSelector({
 }: YearSelectorProps) {
   const currentYear = new Date().getFullYear()
   
-  // Gerar lista de anos disponíveis (atual até 5 anos atrás)
+  // Gerar lista de anos disponíveis (próximo ano até 5 anos atrás)
   const years = availableYears || Array.from(
-    { length: 6 }, 
-    (_, i) => currentYear - i
+    { length: 7 }, 
+    (_, i) => currentYear + 1 - i
   )
 
   return (
