@@ -95,14 +95,14 @@ export default function DashboardPage() {
     if (status === 'authenticated') {
       fetchGoals()
     }
-  }, [status, categoryFilter, statusFilter, selectedYear])
+  }, [status, selectedYear])
 
   const fetchGoals = async () => {
     setIsLoading(true)
     try {
       const params = new URLSearchParams()
-      if (categoryFilter !== 'TODAS') params.append('category', categoryFilter)
-      if (statusFilter !== 'TODOS') params.append('status', statusFilter)
+      // Categoria e status são filtrados no cliente (filteredGoals),
+      // assim os totais e o gráfico continuam mostrando o ano inteiro
       // Sempre enviar o ano selecionado para filtrar
       params.append('year', selectedYear.toString())
 
@@ -122,6 +122,18 @@ export default function DashboardPage() {
   const handleGoalDeleted = (goalId: string) => {
     setGoals(prev => prev.filter(g => g.id !== goalId))
   }
+
+  const isGoalOverdue = (g: GoalWithTasks) =>
+    !!g.deadline && new Date(g.deadline) < new Date() && g.status !== 'CONCLUIDA'
+
+  // Metas exibidas na lista, aplicando os filtros de categoria e status
+  const filteredGoals = goals.filter((g) => {
+    if (categoryFilter !== 'TODAS' && g.category !== categoryFilter) return false
+    if (statusFilter === 'ATRASADA') return isGoalOverdue(g)
+    if (statusFilter !== 'TODOS' && g.status !== statusFilter) return false
+    return true
+  })
+  const hasActiveFilters = categoryFilter !== 'TODAS' || statusFilter !== 'TODOS'
 
   // Handler para mudança de ano
   const handleYearChange = (year: number) => {
@@ -285,12 +297,14 @@ export default function DashboardPage() {
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
                 <p className="mt-4 text-muted-foreground">Carregando metas...</p>
               </div>
-            ) : goals.length === 0 ? (
+            ) : filteredGoals.length === 0 ? (
               <div className="text-center py-12 bg-muted/50 rounded-lg">
                 <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <p className="text-lg font-medium">Nenhuma meta encontrada</p>
                 <p className="text-muted-foreground mt-2">
-                  {isCurrentYear 
+                  {hasActiveFilters
+                    ? 'Nenhuma meta corresponde aos filtros selecionados.'
+                    : isCurrentYear 
                     ? `Crie sua primeira meta e comece a organizar ${selectedYear}!`
                     : `Não há metas registradas para ${selectedYear}.`
                   }
@@ -298,7 +312,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {goals.map((goal, idx) => (
+                {filteredGoals.map((goal, idx) => (
                   <GoalCard 
                     key={goal.id} 
                     goal={goal} 
