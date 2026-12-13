@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Sparkles, X } from 'lucide-react'
 
 // Tipo atualizado para funcionar com Firestore
 interface Goal {
@@ -41,6 +42,9 @@ export default function EditGoalPage() {
   const [goalStatus, setGoalStatus] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isGeneratingTasks, setIsGeneratingTasks] = useState(false)
+  const [generatedTasks, setGeneratedTasks] = useState<Array<{ title: string; estimatedDays: number }>>([])
+  const [generateError, setGenerateError] = useState('')
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -81,6 +85,41 @@ export default function EditGoalPage() {
     }
   }
 
+  const handleGenerateTasks = async () => {
+    if (!title) return
+
+    setIsGeneratingTasks(true)
+    setGenerateError('')
+    setGeneratedTasks([])
+
+    try {
+      const response = await fetch('/api/ai/break-goal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goalTitle: title, goalDescription: description }),
+      })
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => null)
+        throw new Error(err?.error || 'Erro ao gerar tarefas com IA')
+      }
+
+      const data = await response.json()
+      const tasks = data?.result?.tasks ?? []
+      setGeneratedTasks(tasks)
+      if (tasks.length === 0) setGenerateError('A IA não retornou tarefas. Tente novamente.')
+    } catch (error) {
+      console.error('Erro ao gerar tarefas:', error)
+      setGenerateError('Não foi possível gerar as tarefas. Tente novamente.')
+    } finally {
+      setIsGeneratingTasks(false)
+    }
+  }
+
+  const removeGeneratedTask = (index: number) => {
+    setGeneratedTasks((prev) => prev.filter((_, i) => i !== index))
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
@@ -101,6 +140,27 @@ export default function EditGoalPage() {
       })
 
       if (response.ok) {
+        if (generatedTasks.length > 0) {
+          // Prazos contados a partir de hoje, ou do início do ano da meta se ele ainda não começou
+          const today = new Date()
+          const yearStart = new Date(parseInt(year, 10), 0, 1)
+          const baseDate = yearStart > today ? yearStart : today
+
+          for (const task of generatedTasks) {
+            const taskDeadline = new Date(baseDate)
+            taskDeadline.setDate(taskDeadline.getDate() + (task.estimatedDays || 0))
+
+            await fetch(`/api/goals/${params?.id}/tasks`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                title: task.title,
+                deadline: taskDeadline.toISOString(),
+              }),
+            })
+          }
+        }
+
         router.push(`/goals/${params?.id}`)
       }
     } catch (error) {
@@ -236,6 +296,67 @@ export default function EditGoalPage() {
                 </div>
               </div>
 
+              <div className="border-t pt-6 space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-medium">Tarefas Sugeridas por IA</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Use IA para quebrar sua meta em tarefas acionáveis
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleGenerateTasks}
+                    disabled={!title || isGeneratingTasks}
+                    className="flex items-center gap-2 shrink-0"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {isGeneratingTasks ? 'Gerando...' : 'Gerar Tarefas'}
+                  </Button>
+                </div>
+
+                {generateError && (
+                  <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+                    {generateError}
+                  </p>
+                )}
+
+                {generatedTasks.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">
+                      Tarefas geradas (serão adicionadas à meta ao salvar):
+                    </p>
+                    <ul className="space-y-2">
+                      {generatedTasks.map((task, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-2 p-3 bg-muted/50 rounded-lg text-sm"
+                        >
+                          <span className="font-medium text-primary">{idx + 1}.</span>
+                          <div className="flex-1">
+                            <p>{task.title}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Estimativa: {task.estimatedDays} dias
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 shrink-0"
+                            onClick={() => removeGeneratedTask(idx)}
+                            aria-label={`Remover tarefa: ${task.title}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
               <div className="flex gap-4">
                 <Button
                   type="button"
@@ -246,7 +367,11 @@ export default function EditGoalPage() {
                   Voltar
                 </Button>
                 <Button type="submit" disabled={isSubmitting} className="flex-1">
-                  {isSubmitting ? 'Salvando...' : 'Salvar Alterações'}
+                  {isSubmitting
+                    ? 'Salvando...'
+                    : generatedTasks.length > 0
+                    ? `Salvar e adicionar ${generatedTasks.length} tarefas`
+                    : 'Salvar Alterações'}
                 </Button>
               </div>
             </form>
