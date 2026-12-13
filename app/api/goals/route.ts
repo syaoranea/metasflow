@@ -25,15 +25,8 @@ export async function GET(request: Request) {
     // Filtrar por userId
     query = query.where('userId', '==', session.user.id)
 
-    // Filtrar por categoria
-    if (category && category !== 'TODAS') {
-      query = query.where('category', '==', category)
-    }
-
-    // Filtrar por status
-    if (status && status !== 'TODOS') {
-      query = query.where('status', '==', status)
-    }
+    // Categoria e status são filtrados em memória (abaixo) para não exigir
+    // índices compostos no Firestore (where + where + orderBy dava erro 500)
 
     // Ordenar por data de criação (descendente)
     const snapshot = await query.orderBy('createdAt', 'desc').get()
@@ -46,6 +39,13 @@ export async function GET(request: Request) {
     for (const doc of snapshot.docs) {
       const goalData = doc.data()
       const goal = { id: doc.id, ...goalData }
+
+      if (category && category !== 'TODAS' && goalData.category !== category) {
+        continue
+      }
+      if (status && status !== 'TODOS' && goalData.status !== status) {
+        continue
+      }
 
       // Filtrar pelo ano da meta (campo `year`; metas antigas usam prazo/criação)
       const goalYear = resolveGoalYear(goalData)

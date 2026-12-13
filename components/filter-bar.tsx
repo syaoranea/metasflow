@@ -52,8 +52,9 @@ export function FilterBar({
           <SelectContent>
             <SelectItem value="TODOS">Todos Status</SelectItem>
             <SelectItem value="EM_ANDAMENTO">Em Andamento</SelectItem>
-            <SelectItem value="CONCLUIDA">Concluída</SelectItem>
-            <SelectItem value="PAUSADA">Pausada</SelectItem>
+            <SelectItem value="CONCLUIDA">Concluídas</SelectItem>
+            <SelectItem value="ATRASADA">Atrasadas</SelectItem>
+            <SelectItem value="PAUSADA">Pausadas</SelectItem>
           </SelectContent>
         </Select>
       </div>
